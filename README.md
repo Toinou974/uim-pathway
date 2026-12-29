@@ -1,89 +1,84 @@
 # UIM Pathway
 
-A RuneLite plugin for Ultimate Ironman progression: a minimal current-goal
-overlay on screen, with the explanation in the sidebar panel.
+A RuneLite companion for Ultimate Ironman accounts, from a fresh level 3 to
+max cape. The plan is built around the **big upgrades** — storage,
+transport, gear, spellbook and prayer unlocks, diary rewards, POH
+milestones and capes — in an order audited against the OSRS Wiki Ultimate
+Ironman guides. Anyone making a UIM can follow it.
 
 ## What it does
 
-- **Overlay (main feature):** only the current goal, live progress toward it,
-  and an ETA. Example: `56 Agility for Regicide` /
-  `Agility 53/56 - 46,592 XP left` / `~2h 45m at 17.0k XP/h`.
-  No explanations, no next-goal line.
-- **Current goal is automatic:** the first incomplete goal on a 190-goal
-  Road to Max pathway. Completion is read from live game state - skill
-  levels/XP, quest states, achievement diary varbits, quest points and total
-  level. Item/other goals are ticked manually in the panel and saved per
-  RuneScape account profile.
-- **ETA from the first second, constantly updated:** the rate starts from
-  your saved XP/hour for that skill from previous sessions, or a typical
-  rate for the goal's method from the pathway data (conservative ends of
-  OSRS Wiki training-guide ranges, e.g. Canifis rooftops, Guardians of the
-  Rift, Giants' Foundry). As XP comes in it blends to your live session
-  rate, smoothed so it does not jitter, with breaks paused (gaps over two
-  minutes only count two minutes). The learned rate is saved per account, so
-  the next login starts from your real rate. Non-XP goals show no ETA.
-- **Sidebar panel:** why you are doing the current goal, what comes next,
-  smaller steps between big goals, a "can do now" list and an "almost
-  there" list with exact missing requirements, next goals, search, and
-  manual tick checkboxes. One line shows the ETA rate basis.
+- **Your upgrades, detected.** What you already have is read from your
+  account: quest states, diary varbits, skill levels, unlock varbits
+  (fairy rings, auto-weed, prayers), and items seen in your inventory,
+  equipment or looting bag (latched once seen, since most UIM gear lives
+  in a STASH unit, costume room or deathpile). Anything detection misses
+  can be toggled by hand, per account. Unlocked upgrades can be shown or
+  hidden.
+- **You choose the goal.** Click a node on the pathway or search. The
+  overlay then counts whatever that goal counts, automatically:
+  - XP goals: XP left, units left where they apply (laps, runs), ETA
+  - GP goals: coin stack, session gain, GP/hour, ETA
+  - Kill goals: session KC, dry streak, KC/hour
+  - Drop goals: detected the moment the item lands
+  - Quest/diary goals: live state and missing requirements
 
-## Pathway order
-
-The 190 goals are ordered by audit against the OSRS Wiki Ultimate Ironman
-Walkthrough Guide to Prifddinas, the Optimal quest guide/Ironman, and
-diary/quest requirement pages: prerequisites before the goals that need
-them, diaries as early as their requirements allow, Grandmasters by real
-requirement. Notable placements: fairy rings before the 60 Ranged grind,
-dark Graceful after the combat quests, A Kingdom Divided before Barrows
-gloves, Sins of the Father when its requirements are met, Ardougne
-Medium to Hard at step 92 (after Raiments of the Eye, when 72 Thieving /
-65 Runecraft / 70 Farming / 68 Smithing / Mourning's End Part II are met),
-Desert Hard after 69 Slayer, Fremennik Exiles after 77 Runecraft, and
-The Blood Moon Rises at step 127 with the other Grandmasters. Lunar
-Diplomacy's hidden 60 Mining gate is an explicit requirement.
+  The ETA shows a number from the first second — seeded from a typical
+  rate or your saved learned rate — and blends to your live session rate,
+  with breaks paused. The overlay shows only goal + counter + ETA. When
+  your chosen goal completes, the next pathway goal is set automatically;
+  you can override it any time.
+- **Pathway panel.** A winding pathway window around your current goal
+  (completed green, current highlighted), an Upgrades tab grouped by
+  category with owned toggles, and an Advisor28 tab.
+- **"?" step-by-step guides.** All 99 goals have a hand-written ? guide:
+  sequenced, UIM-specific steps with exact numbers — point costs per
+  room/currency, quantities to bring, level requirements, prices and
+  drop rates — so nothing needs looking up. Where the client exposes a
+  currency (Tithe Farm points, Slayer points, Mixology resin, marks,
+  nuggets, pearls, levels, coins), the step shows live current / target /
+  remaining with a progress bar. Guides adapt to your actual account:
+  supply steps check your live inventory and insert an exact
+  "get N more" obtain step (UIM-real sources only — prayer potions are
+  made, never bought) or name an owned alternative, and travel steps
+  name your best unlocked transport. Items, NPCs and objects are
+  highlighted while the guide is open, **Bring me there** gives a hint
+  arrow, world map marker and distance/direction (clears on arrival),
+  steps auto-advance where detection allows, and an inventory-juggling
+  advisor works out the exact drop → process → pick-up sequence from
+  your live inventory. Guides, highlights and juggling advice appear
+  only when you ask for them. One highlight colour system everywhere:
+  gold = use now, orange = drop to juggle, green = click/talk,
+  blue tile = stand here. Methods are the best normal UIM methods —
+  no tick manipulation.
+- **Advisor28 — "Ask Advisor28".** One best next upgrade, with
+  unlock-chain reasoning, from your stats, quests, inventory and unlocked
+  upgrades. Ready birdhouse runs and herb patches are factored in.
+  Deterministic rules over the upgrade graph — no network calls.
+- **Death risk.** An estimate of what you would keep and lose dying where
+  you stand (Protect Item included), and death-pile tracking with a
+  Bring-me-there arrow back to it. Labelled as an estimate: container
+  contents and Wilderness rules differ.
 
 ## Compliance
 
 Read-only. No automation, no input simulation, no menu manipulation, no
-network calls. It only reads game state and draws an overlay/panel.
+network calls, no third-party dependencies. Highlights, hint arrows and
+instructions only.
 
-## Configuration
+## Pathway order
 
-- Show current goal overlay (default on)
-- Show progress in overlay (default on)
-- Show ETA in overlay (default on)
+Fresh-account storage and transport first (looting bag, fairy rings, rune
+pouch), early-mid gear and spellbooks, mid-game diaries (Ardougne Hard is
+a mid-game diary, long before grandmaster quests), Song of the Elves and
+the divine rune pouch, the PvM critical path (Blue Moon, Royal Titans
+prayers, bow of Faerdhinen, blowpipe, hasta, Inferno when ready), Slayer
+unlocks, raids, and finally quest cape, diary cape and max cape.
+Dizana's quiver sits late on purpose: it has no storage until max cape.
 
-## Building / local development
+## Building
 
-Requires JDK 11+ (Java 11 target).
-
-```sh
-./gradlew build
-./gradlew run   # dev client with the plugin loaded; log in via the
-                # RuneLite "Using Jagex Accounts" developer flow
-```
-
-Note: sideloaded/developer-mode plugins do not load through the Jagex
-Launcher. For daily play this plugin is meant to be installed from the
-Plugin Hub.
-
-## Plugin Hub submission (once GitHub access is sorted)
-
-1. Create a new GitHub account (the original account's 2FA was lost) and a
-   **public** repository, e.g. `uim-pathway`, and push this project to it.
-   Set `author=` in `runelite-plugin.properties` to that GitHub username.
-2. Fork `runelite/plugin-hub`, add a file `plugins/uim-pathway` containing:
-   ```
-   repository=https://github.com/<username>/uim-pathway.git
-   commit=<full commit hash to release>
-   ```
-3. Open a pull request to `runelite/plugin-hub`. CI builds the plugin;
-   reviewers check it against the Plugin Hub rules. Address review comments
-   by pushing new commits and updating the `commit=` hash in the PR.
-4. After merge, install it in RuneLite via Configuration -> Plugin Hub ->
-   search "UIM Pathway". Updates ship the same way: push, then PR the new
-   commit hash to plugin-hub.
-
-## License
-
-BSD 2-Clause. See [LICENSE](LICENSE).
+Java 11, standard Plugin Hub build. `./gradlew build` compiles and runs
+the unit tests (upgrade-graph integrity, Advisor28 scoring on synthetic
+accounts, counter and juggling slot math, guide exact-numbers/adaptation audit,
+death-risk split).

@@ -36,4 +36,24 @@ public interface UimPathwayConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigItem(
+		keyName = "showUnlocked",
+		name = "Show unlocked upgrades",
+		description = "Show already-unlocked upgrades in the panel (also toggleable in the panel)"
+	)
+	default boolean showUnlocked()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showHighlights",
+		name = "Guide highlights",
+		description = "Highlight items, NPCs, objects and destinations while a ? guide is open"
+	)
+	default boolean showHighlights()
+	{
+		return true;
+	}
 }
