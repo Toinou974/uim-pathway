@@ -250,7 +250,7 @@ public class UimBankOverlay extends Overlay
 			}
 		}
 		// Short label under the icon
-		String label = type == null ? "All" : shortLabel(type);
+		String label = type == null ? "" : shortLabel(type);
 		g.setFont(FontManager.getRunescapeSmallFont());
 		FontMetrics lfm = g.getFontMetrics();
 		while (label.length() > 3 && lfm.stringWidth(label) > w - 2)
