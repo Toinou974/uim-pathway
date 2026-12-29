@@ -124,6 +124,7 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	/** Last contents seen per item container, for merging into storages. */
 	private final Map<Integer, List<StoredItem>> containerItems = new HashMap<>();
 	private final Map<Integer, String> nameCache = new HashMap<>();
+	private final Map<Integer, Long> priceCache = new HashMap<>();
 
 	private boolean windowOpen;
 	private StorageType selectedTab; // null = All
@@ -137,6 +138,12 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	private int mouseX;
 	private int mouseY;
 	private StoredItem hoveredItem;
+	private StorageType hoveredTab;
+	private boolean hoveredAllTab;
+	/** Custom item order per tab key ("ALL" or storage name), item ids. */
+	private final Map<String, List<Integer>> customOrder = new HashMap<>();
+	private StoredItem dragItem;
+	private boolean draggingItem;
 
 	// Drag state
 	private boolean draggingButton;
@@ -158,6 +165,9 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	{
 		buttonX = config.buttonX();
 		buttonY = config.buttonY();
+		windowX = config.windowX();
+		windowY = config.windowY();
+		loadCustomOrders();
 		overlay.setPlugin(this);
 		overlayManager.add(overlay);
 		mouseManager.registerMouseListener(this);
@@ -511,7 +521,217 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	{
 		StorageType tab = getSelectedTab();
 		List<StoredItem> items = tab == null ? model.allItems() : model.getStorage(tab);
-		return BankModel.search(items, searchText, this::getItemName);
+		List<StoredItem> visible = new ArrayList<>(BankModel.search(items, searchText, this::getItemName));
+		List<Integer> order = customOrder.get(tabKey(tab));
+		visible.sort((a, b) ->
+		{
+			if (order != null)
+			{
+				int ia = order.indexOf(a.getItemId());
+				int ib = order.indexOf(b.getItemId());
+				if (ia >= 0 || ib >= 0)
+				{
+					if (ia < 0)
+					{
+						return 1;
+					}
+					if (ib < 0)
+					{
+						return -1;
+					}
+					if (ia != ib)
+					{
+						return Integer.compare(ia, ib);
+					}
+				}
+			}
+			long valueA = getItemPrice(a.getItemId()) * a.getQuantity();
+			long valueB = getItemPrice(b.getItemId()) * b.getQuantity();
+			if (valueA != valueB)
+			{
+				return Long.compare(valueB, valueA);
+			}
+			return getItemName(a.getItemId()).compareToIgnoreCase(getItemName(b.getItemId()));
+		});
+		return visible;
+	}
+
+	private static String tabKey(StorageType tab)
+	{
+		return tab == null ? "ALL" : tab.name();
+	}
+
+	/** First item of a storage in display order, for its tab icon. */
+	StoredItem getFirstItem(StorageType tab)
+	{
+		List<StoredItem> items = new ArrayList<>(model.getStorage(tab));
+		if (items.isEmpty())
+		{
+			return null;
+		}
+		List<Integer> order = customOrder.get(tabKey(tab));
+		items.sort((a, b) ->
+		{
+			if (order != null)
+			{
+				int ia = order.indexOf(a.getItemId());
+				int ib = order.indexOf(b.getItemId());
+				if (ia >= 0 || ib >= 0)
+				{
+					if (ia < 0)
+					{
+						return 1;
+					}
+					if (ib < 0)
+					{
+						return -1;
+					}
+					if (ia != ib)
+					{
+						return Integer.compare(ia, ib);
+					}
+				}
+			}
+			long valueA = getItemPrice(a.getItemId()) * a.getQuantity();
+			long valueB = getItemPrice(b.getItemId()) * b.getQuantity();
+			return Long.compare(valueB, valueA);
+		});
+		return items.get(0);
+	}
+
+	StoredItem getDragItem()
+	{
+		return draggingItem ? dragItem : null;
+	}
+
+	private void loadCustomOrders()
+	{
+		List<String> keys = new ArrayList<>();
+		keys.add("ALL");
+		for (StorageType type : StorageType.values())
+		{
+			keys.add(type.name());
+		}
+		for (String key : keys)
+		{
+			String encoded = configManager.getConfiguration(UimBankConfig.GROUP, "order." + key);
+			if (encoded == null || encoded.isEmpty())
+			{
+				continue;
+			}
+			List<Integer> ids = new ArrayList<>();
+			for (String part : encoded.split(","))
+			{
+				try
+				{
+					ids.add(Integer.parseInt(part.trim()));
+				}
+				catch (NumberFormatException ignored)
+				{
+				}
+			}
+			if (!ids.isEmpty())
+			{
+				customOrder.put(key, ids);
+			}
+		}
+	}
+
+	private void saveCustomOrder(String key)
+	{
+		List<Integer> ids = customOrder.get(key);
+		StringBuilder sb = new StringBuilder();
+		if (ids != null)
+		{
+			for (int i = 0; i < ids.size(); i++)
+			{
+				if (i > 0)
+				{
+					sb.append(',');
+				}
+				sb.append(ids.get(i));
+			}
+		}
+		configManager.setConfiguration(UimBankConfig.GROUP, "order." + key, sb.toString());
+	}
+
+	/** Move the dragged item to the slot under the mouse and save order. */
+	private void dropDraggedItem(MouseEvent e)
+	{
+		if (dragItem == null || !searchText.isEmpty())
+		{
+			return;
+		}
+		List<StoredItem> visible = getVisibleItems();
+		int from = -1;
+		for (int i = 0; i < visible.size(); i++)
+		{
+			if (visible.get(i).getItemId() == dragItem.getItemId())
+			{
+				from = i;
+				break;
+			}
+		}
+		if (from < 0)
+		{
+			return;
+		}
+		int to = visible.size() - 1;
+		for (int i = 0; i < overlay.itemRects.size(); i++)
+		{
+			if (overlay.itemRects.get(i).contains(e.getPoint()))
+			{
+				StoredItem target = overlay.itemRectItems.get(i);
+				for (int j = 0; j < visible.size(); j++)
+				{
+					if (visible.get(j).getItemId() == target.getItemId())
+					{
+						to = j;
+						break;
+					}
+				}
+				break;
+			}
+		}
+		if (to == from)
+		{
+			return;
+		}
+		StoredItem moved = visible.remove(from);
+		visible.add(to, moved);
+		List<Integer> ids = new ArrayList<>();
+		for (StoredItem item : visible)
+		{
+			ids.add(item.getItemId());
+		}
+		String key = tabKey(getSelectedTab());
+		customOrder.put(key, ids);
+		saveCustomOrder(key);
+	}
+
+	long getItemPrice(int itemId)
+	{
+		return priceCache.computeIfAbsent(itemId, id ->
+		{
+			try
+			{
+				return itemManager.getItemPrice(id);
+			}
+			catch (RuntimeException e)
+			{
+				return 0L;
+			}
+		});
+	}
+
+	StorageType getHoveredTab()
+	{
+		return hoveredTab;
+	}
+
+	boolean isHoveredAllTab()
+	{
+		return hoveredAllTab;
 	}
 
 	// ------------------------------------------------------------------
@@ -557,6 +777,19 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 			else
 			{
 				searchFocused = false;
+				dragItem = null;
+				draggingItem = false;
+				if (searchText.isEmpty())
+				{
+					for (int i = 0; i < overlay.itemRects.size(); i++)
+					{
+						if (overlay.itemRects.get(i).contains(e.getPoint()))
+						{
+							dragItem = overlay.itemRectItems.get(i);
+							break;
+						}
+					}
+				}
 				boolean onTab = false;
 				for (int i = 0; i < overlay.tabRects.size(); i++)
 				{
@@ -595,12 +828,21 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 			else if (pressOnButton)
 			{
 				windowOpen = !windowOpen;
-				if (!windowOpen)
-				{
-					searchFocused = false;
-				}
+				searchFocused = windowOpen;
 			}
 			e.consume();
+		}
+		if (draggingItem)
+		{
+			dropDraggedItem(e);
+			e.consume();
+		}
+		dragItem = null;
+		draggingItem = false;
+		if (draggingWindow)
+		{
+			configManager.setConfiguration(UimBankConfig.GROUP, "windowX", windowX);
+			configManager.setConfiguration(UimBankConfig.GROUP, "windowY", windowY);
 		}
 		draggingWindow = false;
 		pressOnButton = false;
@@ -624,6 +866,12 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 			windowY = clamp(e.getY() - dragOffsetY, 0, client.getCanvasHeight() - UimBankOverlay.WINDOW_H);
 			e.consume();
 		}
+		else if (dragItem != null
+			&& (Math.abs(e.getX() - pressX) > 4 || Math.abs(e.getY() - pressY) > 4))
+		{
+			draggingItem = true;
+			e.consume();
+		}
 		return e;
 	}
 
@@ -633,8 +881,19 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 		mouseX = e.getX();
 		mouseY = e.getY();
 		hoveredItem = null;
+		hoveredTab = null;
+		hoveredAllTab = false;
 		if (windowOpen)
 		{
+			for (int i = 0; i < overlay.tabRects.size(); i++)
+			{
+				if (overlay.tabRects.get(i).contains(e.getPoint()))
+				{
+					hoveredTab = overlay.tabRectTypes.get(i);
+					hoveredAllTab = hoveredTab == null;
+					break;
+				}
+			}
 			for (int i = 0; i < overlay.itemRects.size(); i++)
 			{
 				Rectangle rect = overlay.itemRects.get(i);

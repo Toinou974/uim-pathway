@@ -40,4 +40,26 @@ public interface UimBankConfig extends Config
 	{
 		return 320;
 	}
+
+	@ConfigItem(
+		keyName = "windowX",
+		name = "Bank window X",
+		description = "Saved bank window position",
+		hidden = true
+	)
+	default int windowX()
+	{
+		return -1;
+	}
+
+	@ConfigItem(
+		keyName = "windowY",
+		name = "Bank window Y",
+		description = "Saved bank window position",
+		hidden = true
+	)
+	default int windowY()
+	{
+		return -1;
+	}
 }

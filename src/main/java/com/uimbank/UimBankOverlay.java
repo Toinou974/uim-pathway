@@ -28,7 +28,7 @@ public class UimBankOverlay extends Overlay
 {
 	static final int WINDOW_W = 436;
 	static final int HEADER_H = 34;
-	static final int TABS_H = 48;
+	static final int TABS_H = 56;
 	static final int FOOTER_H = 46;
 	static final int COLS = 8;
 	static final int CELL_W = 48;
@@ -144,7 +144,19 @@ public class UimBankOverlay extends Overlay
 		renderTabs(g, wx, wy + HEADER_H);
 		renderGrid(g, wx, wy + HEADER_H + TABS_H);
 		renderFooter(g, wx, wy + WINDOW_H - FOOTER_H);
-		renderTooltip(g);
+		StoredItem dragged = plugin.getDragItem();
+		if (dragged != null)
+		{
+			BufferedImage sprite = itemManager.getImage(dragged.getItemId(), dragged.getQuantity(), false);
+			if (sprite != null)
+			{
+				g.drawImage(sprite, plugin.getMouseX() - 18, plugin.getMouseY() - 16, 36, 32, null);
+			}
+		}
+		else
+		{
+			renderTooltip(g);
+		}
 	}
 
 	private void renderHeader(Graphics2D g, int wx, int wy)
@@ -181,7 +193,7 @@ public class UimBankOverlay extends Overlay
 		List<StorageType> tabs = plugin.getModel().tabs();
 		int count = tabs.size() + 1;
 		int tabW = Math.min(42, (WINDOW_W - 24) / count - 4);
-		int tabH = 38;
+		int tabH = 48;
 		int x = wx + 12;
 		int y = ty + 5;
 
@@ -210,17 +222,29 @@ public class UimBankOverlay extends Overlay
 			g.setColor(TEXT);
 			FontMetrics fm = g.getFontMetrics();
 			String inf = "All";
-			g.drawString(inf, x + (w - fm.stringWidth(inf)) / 2, y + h / 2 + 6);
+			g.drawString(inf, x + (w - fm.stringWidth(inf)) / 2, y + 22);
 		}
 		else
 		{
-			BufferedImage icon = itemManager.getImage(type.getIconItemId());
+			StoredItem first = plugin.getFirstItem(type);
+			BufferedImage icon = itemManager.getImage(
+				first != null ? first.getItemId() : type.getIconItemId());
 			if (icon != null)
 			{
-				int iw = Math.min(36, w - 6);
-				g.drawImage(icon, x + (w - iw) / 2, y + 3, iw, 32, null);
+				int iw = Math.min(32, w - 6);
+				g.drawImage(icon, x + (w - iw) / 2, y + 2, iw, 28, null);
 			}
 		}
+		// Short label under the icon
+		String label = type == null ? "All" : shortLabel(type);
+		g.setFont(FontManager.getRunescapeSmallFont());
+		FontMetrics lfm = g.getFontMetrics();
+		while (label.length() > 3 && lfm.stringWidth(label) > w - 2)
+		{
+			label = label.substring(0, label.length() - 1);
+		}
+		g.setColor(selected ? TEXT : TEXT_DIM);
+		g.drawString(label, x + (w - lfm.stringWidth(label)) / 2, y + h - 5);
 	}
 
 	private void renderGrid(Graphics2D g, int wx, int gy)
@@ -329,6 +353,16 @@ public class UimBankOverlay extends Overlay
 
 	private void renderTooltip(Graphics2D g)
 	{
+		if (plugin.isHoveredAllTab() || plugin.getHoveredTab() != null)
+		{
+			StorageType tab = plugin.getHoveredTab();
+			String name = tab == null ? "Everything you own" : tab.getDisplayName();
+			int count = tab == null
+				? plugin.getModel().distinctCount()
+				: plugin.getModel().getStorage(tab).size();
+			drawTooltipLines(g, java.util.Arrays.asList(name, count + " items"));
+			return;
+		}
 		StoredItem hovered = plugin.getHoveredItem();
 		if (hovered == null || windowRect == null)
 		{
@@ -342,6 +376,11 @@ public class UimBankOverlay extends Overlay
 			lines.add(entry.getKey().getDisplayName() + ": " + String.format("%,d", entry.getValue()));
 		}
 
+		drawTooltipLines(g, lines);
+	}
+
+	private void drawTooltipLines(Graphics2D g, List<String> lines)
+	{
 		g.setFont(FontManager.getRunescapeSmallFont());
 		FontMetrics fm = g.getFontMetrics();
 		int w = 0;
@@ -351,8 +390,8 @@ public class UimBankOverlay extends Overlay
 		}
 		w += 16;
 		int h = lines.size() * 15 + 10;
-		int x = Math.min(plugin.getMouseX() + 14, client.getCanvasWidth() - w - 4);
-		int y = Math.min(plugin.getMouseY() + 18, client.getCanvasHeight() - h - 4);
+		int x = Math.max(4, Math.min(plugin.getMouseX() + 14, client.getCanvasWidth() - w - 4));
+		int y = Math.max(4, Math.min(plugin.getMouseY() + 18, client.getCanvasHeight() - h - 4));
 		g.setColor(new Color(33, 29, 24, 235));
 		g.fillRect(x, y, w, h);
 		g.setColor(BORDER_LIGHT);
@@ -361,6 +400,47 @@ public class UimBankOverlay extends Overlay
 		{
 			g.setColor(i == 0 ? TITLE_ORANGE : TEXT);
 			g.drawString(lines.get(i), x + 8, y + 18 + i * 15);
+		}
+	}
+
+	private static String shortLabel(StorageType type)
+	{
+		switch (type)
+		{
+			case INVENTORY:
+				return "Inv";
+			case EQUIPMENT:
+				return "Worn";
+			case LOOTING_BAG:
+				return "Loot";
+			case RUNE_POUCH:
+				return "Runes";
+			case ARMOUR_CASE:
+				return "Armour";
+			case MAGIC_WARDROBE:
+				return "Magic";
+			case FANCY_DRESS_BOX:
+				return "Fancy";
+			case CAPE_RACK:
+				return "Capes";
+			case TOY_BOX:
+				return "Toys";
+			case TREASURE_CHEST:
+				return "Clues";
+			case BOOKCASE:
+				return "Books";
+			case STASH:
+				return "STASH";
+			case TOOL_LEPRECHAUN:
+				return "Tools";
+			case SEED_BOX:
+				return "Seeds";
+			case TACKLE_BOX:
+				return "Tackle";
+			case DEATH_STORAGE:
+				return "Death";
+			default:
+				return type.getDisplayName();
 		}
 	}
 
