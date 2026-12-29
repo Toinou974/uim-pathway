@@ -14,7 +14,7 @@ repositories {
 }
 
 def runeLiteVersion = '1.13.10'
-def pluginMainClass = 'com.uimpathway.UimPathwayPluginTest'
+def pluginMainClass = 'com.uimbank.UimBankPluginTest'
 
 dependencies {
 	compileOnly group: 'net.runelite', name:'client', version: runeLiteVersion
@@ -27,7 +27,7 @@ dependencies {
 	testImplementation group: 'net.runelite', name:'jshell', version: runeLiteVersion
 }
 
-group = 'com.uimpathway'
+group = 'com.uimbank'
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
