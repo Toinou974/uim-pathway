@@ -52,7 +52,10 @@ public class UimBankOverlay extends Overlay
 
 	private final Client client;
 	private final ItemManager itemManager;
-	private final UimBankPlugin plugin;
+	// Set by the plugin in startUp. Injecting the plugin here would be a
+	// circular dependency (the plugin injects this overlay), which makes
+	// Guice fail to construct the plugin at all.
+	private UimBankPlugin plugin;
 
 	// Hit regions from the last render, used by the plugin's mouse listener.
 	Rectangle buttonRect;
@@ -66,19 +69,27 @@ public class UimBankOverlay extends Overlay
 	final List<StoredItem> itemRectItems = new ArrayList<>();
 
 	@Inject
-	UimBankOverlay(Client client, ItemManager itemManager, UimBankPlugin plugin)
+	UimBankOverlay(Client client, ItemManager itemManager)
 	{
 		this.client = client;
 		this.itemManager = itemManager;
-		this.plugin = plugin;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
 		setPriority(PRIORITY_HIGH);
 	}
 
+	void setPlugin(UimBankPlugin plugin)
+	{
+		this.plugin = plugin;
+	}
+
 	@Override
 	public Dimension render(Graphics2D g)
 	{
+		if (plugin == null)
+		{
+			return null;
+		}
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		if (plugin.isShowButton())
 		{

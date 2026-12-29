@@ -23,6 +23,7 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.game.ItemManager;
@@ -77,6 +78,9 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 
 	@Inject
 	private Client client;
+
+	@Inject
+	private ClientThread clientThread;
 
 	@Inject
 	private UimBankConfig config;
@@ -135,12 +139,17 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	{
 		buttonX = config.buttonX();
 		buttonY = config.buttonY();
+		overlay.setPlugin(this);
 		overlayManager.add(overlay);
 		mouseManager.registerMouseListener(this);
 		mouseManager.registerMouseWheelListener(this);
 		keyManager.registerKeyListener(this);
 		loadLatched();
-		refreshLiveContainers();
+		// No refreshLiveContainers() here: startUp runs on the EDT and
+		// client.getItemContainer must be called on the client thread.
+		// Inventory/equipment populate via onGameStateChanged and
+		// ItemContainerChanged, which run on the client thread.
+		clientThread.invoke(this::refreshLiveContainers);
 		log.debug("UIM Bank started");
 	}
 
