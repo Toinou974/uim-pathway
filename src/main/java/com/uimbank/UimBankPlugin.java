@@ -52,28 +52,45 @@ import net.runelite.client.ui.overlay.OverlayManager;
 )
 public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelListener, KeyListener
 {
-	/** Interfaces whose contents are latched when open, mapped to their storage. */
+	/**
+	 * Item containers the game sends when a storage is opened, mapped to
+	 * their storage. This is the reliable detection path: opening the
+	 * looting bag / costume room furniture / etc. fires
+	 * ItemContainerChanged with these ids. Several containers can feed
+	 * one storage (treasure chest clue tiers, cape rack pages); their
+	 * contents are merged.
+	 */
+	private static final Map<Integer, StorageType> CONTAINER_STORAGES = new HashMap<>();
+	/**
+	 * Storages with no item container, latched by scanning their
+	 * interface widgets while open, mapped by interface group id.
+	 */
 	private static final Map<Integer, StorageType> LATCHED_INTERFACES = new HashMap<>();
-	/** Costume room furniture names as shown in the interface title. */
-	private static final Map<String, StorageType> COSTUME_FURNITURE = new LinkedHashMap<>();
 
 	static
 	{
-		LATCHED_INTERFACES.put(InterfaceID.WILDERNESS_LOOTINGBAG, StorageType.LOOTING_BAG);
+		CONTAINER_STORAGES.put(InventoryID.LOOTING_BAG, StorageType.LOOTING_BAG);
+		CONTAINER_STORAGES.put(InventoryID.SEED_BOX, StorageType.SEED_BOX);
+		CONTAINER_STORAGES.put(InventoryID.TACKLE_BOX, StorageType.TACKLE_BOX);
+		CONTAINER_STORAGES.put(InventoryID.GRAVESTONE, StorageType.DEATH_STORAGE);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_ARMOUR_INV, StorageType.ARMOUR_CASE);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_MAGIC_WARDROBE_INV, StorageType.MAGIC_WARDROBE);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_AME_INV, StorageType.FANCY_DRESS_BOX);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_HOLIDAY_ITEMS_INV, StorageType.TOY_BOX);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_CAPES_INV, StorageType.CAPE_RACK);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_CAPES_INV_PAGE2, StorageType.CAPE_RACK);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_TREASURE_TRAIL_0_INV, StorageType.TREASURE_CHEST);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_TREASURE_TRAIL_1_INV, StorageType.TREASURE_CHEST);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_TREASURE_TRAIL_2_INV, StorageType.TREASURE_CHEST);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_TREASURE_TRAIL_3_INV, StorageType.TREASURE_CHEST);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_TREASURE_TRAIL_1A_INV, StorageType.TREASURE_CHEST);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_TREASURE_TRAIL_2A_INV, StorageType.TREASURE_CHEST);
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUME_ROOM_TREASURE_TRAIL_3A_INV, StorageType.TREASURE_CHEST);
+
 		LATCHED_INTERFACES.put(InterfaceID.RUNE_POUCH, StorageType.RUNE_POUCH);
 		LATCHED_INTERFACES.put(InterfaceID.HIDEY_HOLES, StorageType.STASH);
 		LATCHED_INTERFACES.put(InterfaceID.FARMING_TOOLS, StorageType.TOOL_LEPRECHAUN);
-		LATCHED_INTERFACES.put(InterfaceID.HOSIDIUS_SEEDBOX, StorageType.SEED_BOX);
-		LATCHED_INTERFACES.put(InterfaceID.TACKLE_BOX_MAIN, StorageType.TACKLE_BOX);
 		LATCHED_INTERFACES.put(InterfaceID.POH_BOOKCASE, StorageType.BOOKCASE);
-		LATCHED_INTERFACES.put(InterfaceID.GRAVESTONE_RETRIEVAL, StorageType.DEATH_STORAGE);
-
-		COSTUME_FURNITURE.put("armour case", StorageType.ARMOUR_CASE);
-		COSTUME_FURNITURE.put("magic wardrobe", StorageType.MAGIC_WARDROBE);
-		COSTUME_FURNITURE.put("fancy dress box", StorageType.FANCY_DRESS_BOX);
-		COSTUME_FURNITURE.put("cape rack", StorageType.CAPE_RACK);
-		COSTUME_FURNITURE.put("toy box", StorageType.TOY_BOX);
-		COSTUME_FURNITURE.put("treasure chest", StorageType.TREASURE_CHEST);
 	}
 
 	@Inject
@@ -104,6 +121,8 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	private UimBankOverlay overlay;
 
 	private final BankModel model = new BankModel();
+	/** Last contents seen per item container, for merging into storages. */
+	private final Map<Integer, List<StoredItem>> containerItems = new HashMap<>();
 	private final Map<Integer, String> nameCache = new HashMap<>();
 
 	private boolean windowOpen;
@@ -189,36 +208,63 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 		{
 			model.setStorage(StorageType.EQUIPMENT, toStoredItems(event.getItemContainer()));
 		}
+		else
+		{
+			StorageType type = CONTAINER_STORAGES.get(event.getContainerId());
+			if (type != null)
+			{
+				containerItems.put(event.getContainerId(), toStoredItems(event.getItemContainer()));
+				latch(type, mergedContainerItems(type));
+			}
+		}
+	}
+
+	/** Merge every container feeding a storage into one item list. */
+	private List<StoredItem> mergedContainerItems(StorageType type)
+	{
+		Map<Integer, Integer> merged = new LinkedHashMap<>();
+		for (Map.Entry<Integer, StorageType> entry : CONTAINER_STORAGES.entrySet())
+		{
+			if (entry.getValue() != type)
+			{
+				continue;
+			}
+			List<StoredItem> items = containerItems.get(entry.getKey());
+			if (items == null)
+			{
+				continue;
+			}
+			for (StoredItem item : items)
+			{
+				merged.merge(item.getItemId(), item.getQuantity(), Integer::sum);
+			}
+		}
+		List<StoredItem> result = new ArrayList<>();
+		for (Map.Entry<Integer, Integer> entry : merged.entrySet())
+		{
+			result.add(new StoredItem(entry.getKey(), entry.getValue()));
+		}
+		return result;
 	}
 
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
-		// Latch any storage interface that is currently open. Only the
-		// roots of known interfaces are scanned, nothing else.
-		Widget[] roots = client.getWidgetRoots();
-		if (roots == null)
+		// Latch storages that have no item container by scanning their
+		// interface while it is open. Sub-interfaces are not widget
+		// roots, so each known group is fetched directly.
+		for (Map.Entry<Integer, StorageType> entry : LATCHED_INTERFACES.entrySet())
 		{
-			return;
-		}
-		for (Widget root : roots)
-		{
+			Widget root = client.getWidget(entry.getKey(), 0);
 			if (root == null || root.isHidden())
 			{
 				continue;
 			}
-			int groupId = root.getId() >>> 16;
-			if (groupId == InterfaceID.POH_COSTUMES)
+			StorageType type = entry.getValue();
+			List<StoredItem> items = scanItems(root, type == StorageType.STASH);
+			if (!items.isEmpty())
 			{
-				latchCostumeRoom(root);
-			}
-			else
-			{
-				StorageType type = LATCHED_INTERFACES.get(groupId);
-				if (type != null)
-				{
-					latch(type, scanItems(root, type == StorageType.STASH));
-				}
+				latch(type, items);
 			}
 		}
 	}
@@ -235,6 +281,19 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 		{
 			model.setStorage(StorageType.EQUIPMENT, toStoredItems(equipment));
 		}
+		for (Map.Entry<Integer, StorageType> entry : CONTAINER_STORAGES.entrySet())
+		{
+			ItemContainer container = client.getItemContainer(entry.getKey());
+			if (container != null)
+			{
+				List<StoredItem> items = toStoredItems(container);
+				if (!items.isEmpty())
+				{
+					containerItems.put(entry.getKey(), items);
+					latch(entry.getValue(), mergedContainerItems(entry.getValue()));
+				}
+			}
+		}
 	}
 
 	private static List<StoredItem> toStoredItems(ItemContainer container)
@@ -248,24 +307,6 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 			}
 		}
 		return items;
-	}
-
-	private void latchCostumeRoom(Widget root)
-	{
-		String title = findTitleText(root);
-		if (title == null)
-		{
-			return;
-		}
-		String lower = title.toLowerCase();
-		for (Map.Entry<String, StorageType> entry : COSTUME_FURNITURE.entrySet())
-		{
-			if (lower.contains(entry.getKey()))
-			{
-				latch(entry.getValue(), scanItems(root, true));
-				return;
-			}
-		}
 	}
 
 	private void latch(StorageType type, List<StoredItem> items)
@@ -347,48 +388,6 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 		for (Widget child : children)
 		{
 			scanWidget(child, found, maxPerItem, depth + 1);
-		}
-	}
-
-	private String findTitleText(Widget root)
-	{
-		List<String> texts = new ArrayList<>();
-		collectTexts(root, texts, 0);
-		for (String text : texts)
-		{
-			String lower = text.toLowerCase();
-			for (String furniture : COSTUME_FURNITURE.keySet())
-			{
-				if (lower.contains(furniture))
-				{
-					return text;
-				}
-			}
-		}
-		return null;
-	}
-
-	private void collectTexts(Widget widget, List<String> texts, int depth)
-	{
-		if (widget == null || depth > 8 || texts.size() > 200)
-		{
-			return;
-		}
-		String text = widget.getText();
-		if (text != null && !text.isEmpty())
-		{
-			texts.add(text.replaceAll("<[^>]+>", ""));
-		}
-		Widget[][] groups = {widget.getDynamicChildren(), widget.getStaticChildren(), widget.getNestedChildren()};
-		for (Widget[] group : groups)
-		{
-			if (group != null)
-			{
-				for (Widget child : group)
-				{
-					collectTexts(child, texts, depth + 1);
-				}
-			}
 		}
 	}
 
