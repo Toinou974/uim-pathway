@@ -153,8 +153,6 @@ public class UimBankOverlay extends Overlay
 		g.setFont(FontManager.getRunescapeSmallFont());
 		g.setColor(QTY_YELLOW);
 		g.drawString(Integer.toString(model.distinctCount()), wx + 12, wy + 15);
-		g.setColor(TEXT_DIM);
-		g.drawString("∞", wx + 12, wy + 28);
 
 		String title = "The Bank of " + plugin.getPlayerName()
 			+ " (" + BankModel.formatValue(plugin.getTotalValue()) + ")";
@@ -181,7 +179,8 @@ public class UimBankOverlay extends Overlay
 	private void renderTabs(Graphics2D g, int wx, int ty)
 	{
 		List<StorageType> tabs = plugin.getModel().tabs();
-		int tabW = 42;
+		int count = tabs.size() + 1;
+		int tabW = Math.min(42, (WINDOW_W - 24) / count - 4);
 		int tabH = 38;
 		int x = wx + 12;
 		int y = ty + 5;
@@ -191,10 +190,6 @@ public class UimBankOverlay extends Overlay
 		x += tabW + 4;
 		for (StorageType type : tabs)
 		{
-			if (x + tabW > wx + WINDOW_W - 8)
-			{
-				break;
-			}
 			drawTab(g, x, y, tabW, tabH, type, plugin.getSelectedTab() == type);
 			x += tabW + 4;
 		}
@@ -214,7 +209,7 @@ public class UimBankOverlay extends Overlay
 			g.setFont(FontManager.getRunescapeBoldFont());
 			g.setColor(TEXT);
 			FontMetrics fm = g.getFontMetrics();
-			String inf = "∞";
+			String inf = "All";
 			g.drawString(inf, x + (w - fm.stringWidth(inf)) / 2, y + h / 2 + 6);
 		}
 		else
@@ -222,7 +217,8 @@ public class UimBankOverlay extends Overlay
 			BufferedImage icon = itemManager.getImage(type.getIconItemId());
 			if (icon != null)
 			{
-				g.drawImage(icon, x + 3, y + 3, 36, 32, null);
+				int iw = Math.min(36, w - 6);
+				g.drawImage(icon, x + (w - iw) / 2, y + 3, iw, 32, null);
 			}
 		}
 	}

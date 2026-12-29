@@ -535,6 +535,14 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 			e.consume();
 			return e;
 		}
+		if (windowOpen && (overlay.windowRect == null || !overlay.windowRect.contains(e.getPoint())))
+		{
+			// Click outside the window closes it; the click itself
+			// still goes through to the game.
+			windowOpen = false;
+			searchFocused = false;
+			return e;
+		}
 		if (windowOpen && overlay.windowRect != null && overlay.windowRect.contains(e.getPoint()))
 		{
 			if (overlay.closeRect != null && overlay.closeRect.contains(e.getPoint()))
@@ -643,6 +651,14 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	@Override
 	public MouseWheelEvent mouseWheelMoved(MouseWheelEvent e)
 	{
+		if (windowOpen && (overlay.windowRect == null || !overlay.windowRect.contains(e.getPoint())))
+		{
+			// Click outside the window closes it; the click itself
+			// still goes through to the game.
+			windowOpen = false;
+			searchFocused = false;
+			return e;
+		}
 		if (windowOpen && overlay.windowRect != null && overlay.windowRect.contains(e.getPoint()))
 		{
 			int rows = (getVisibleItems().size() + UimBankOverlay.COLS - 1) / UimBankOverlay.COLS;
@@ -672,6 +688,13 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	@Override
 	public void keyPressed(KeyEvent e)
 	{
+		if (windowOpen && e.getKeyCode() == KeyEvent.VK_ESCAPE)
+		{
+			windowOpen = false;
+			searchFocused = false;
+			e.consume();
+			return;
+		}
 		if (!windowOpen || !searchFocused)
 		{
 			return;
@@ -683,17 +706,6 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 				{
 					searchText = searchText.substring(0, searchText.length() - 1);
 					scrollRows = 0;
-				}
-				e.consume();
-				break;
-			case KeyEvent.VK_ESCAPE:
-				if (!searchText.isEmpty())
-				{
-					searchText = "";
-				}
-				else
-				{
-					searchFocused = false;
 				}
 				e.consume();
 				break;
