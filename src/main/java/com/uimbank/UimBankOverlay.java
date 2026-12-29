@@ -446,6 +446,8 @@ public class UimBankOverlay extends Overlay
 				return "Loot";
 			case RUNE_POUCH:
 				return "Runes";
+			case COSTUME_ROOM:
+				return "POH";
 			case ARMOUR_CASE:
 				return "Armour";
 			case MAGIC_WARDROBE:

@@ -12,6 +12,7 @@ public enum StorageType
 	EQUIPMENT("Equipment", ItemID.ABYSSAL_WHIP),
 	LOOTING_BAG("Looting bag", ItemID.LOOTING_BAG),
 	RUNE_POUCH("Rune pouch", ItemID.BH_RUNE_POUCH),
+	COSTUME_ROOM("Costume room", ItemID.RUNE_PLATEBODY),
 	ARMOUR_CASE("Armour case", ItemID.RUNE_PLATEBODY),
 	MAGIC_WARDROBE("Magic wardrobe", ItemID.WIZARDS_ROBE),
 	FANCY_DRESS_BOX("Fancy dress box", ItemID.HALLOWEENMASK_GREEN),

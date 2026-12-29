@@ -70,6 +70,9 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 
 	static
 	{
+		// The game sends the whole costume room (all furniture) as
+		// one container when any piece is opened.
+		CONTAINER_STORAGES.put(InventoryID.POH_COSTUMES, StorageType.COSTUME_ROOM);
 		CONTAINER_STORAGES.put(InventoryID.LOOTING_BAG, StorageType.LOOTING_BAG);
 		CONTAINER_STORAGES.put(InventoryID.SEED_BOX, StorageType.SEED_BOX);
 		CONTAINER_STORAGES.put(InventoryID.TACKLE_BOX, StorageType.TACKLE_BOX);
@@ -225,20 +228,21 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	@Subscribe
 	public void onItemContainerChanged(ItemContainerChanged event)
 	{
-		if (event.getContainerId() == InventoryID.INV)
+		int containerId = event.getContainerId() & ~0x8000;
+		if (containerId == InventoryID.INV)
 		{
 			model.setStorage(StorageType.INVENTORY, toStoredItems(event.getItemContainer()));
 		}
-		else if (event.getContainerId() == InventoryID.WORN)
+		else if (containerId == InventoryID.WORN)
 		{
 			model.setStorage(StorageType.EQUIPMENT, toStoredItems(event.getItemContainer()));
 		}
 		else
 		{
-			StorageType type = CONTAINER_STORAGES.get(event.getContainerId());
+			StorageType type = CONTAINER_STORAGES.get(containerId);
 			if (type != null)
 			{
-				containerItems.put(event.getContainerId(), toStoredItems(event.getItemContainer()));
+				containerItems.put(containerId, toStoredItems(event.getItemContainer()));
 				latch(type, mergedContainerItems(type));
 			}
 		}
