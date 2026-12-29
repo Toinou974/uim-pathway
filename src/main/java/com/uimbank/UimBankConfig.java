@@ -42,6 +42,16 @@ public interface UimBankConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "resetOrder",
+		name = "Reset item order",
+		description = "Turn on to clear your custom drag order and go back to sorting by value"
+	)
+	default boolean resetOrder()
+	{
+		return false;
+	}
+
+	@ConfigItem(
 		keyName = "windowX",
 		name = "Bank window X",
 		description = "Saved bank window position",

@@ -141,6 +141,20 @@ public class UimBankOverlay extends Overlay
 		g.drawRect(wx + 4, wy + 4, WINDOW_W - 9, WINDOW_H - 9);
 
 		renderHeader(g, wx, wy);
+		if (plugin.getDeathSecondsLeft() > 0)
+		{
+			int secs = plugin.getDeathSecondsLeft();
+			String banner = "Death pile: " + (secs / 60) + ":"
+				+ String.format("%02d", secs % 60) + " left";
+			g.setFont(FontManager.getRunescapeBoldFont());
+			FontMetrics bfm = g.getFontMetrics();
+			int bw = bfm.stringWidth(banner) + 16;
+			int bx = wx + (WINDOW_W - bw) / 2;
+			g.setColor(new Color(120, 20, 20, 235));
+			g.fillRect(bx, wy + HEADER_H - 2, bw, 20);
+			g.setColor(Color.WHITE);
+			g.drawString(banner, bx + 8, wy + HEADER_H + 13);
+		}
 		renderTabs(g, wx, wy + HEADER_H);
 		renderGrid(g, wx, wy + HEADER_H + TABS_H);
 		renderFooter(g, wx, wy + WINDOW_H - FOOTER_H);
@@ -360,7 +374,24 @@ public class UimBankOverlay extends Overlay
 			int count = tab == null
 				? plugin.getModel().distinctCount()
 				: plugin.getModel().getStorage(tab).size();
-			drawTooltipLines(g, java.util.Arrays.asList(name, count + " items"));
+			long value = 0;
+			java.util.List<StoredItem> tabItems = tab == null
+				? plugin.getModel().allItems()
+				: plugin.getModel().getStorage(tab);
+			for (StoredItem item : tabItems)
+			{
+				value += plugin.getItemPrice(item.getItemId()) * item.getQuantity();
+			}
+			java.util.List<String> lines = new java.util.ArrayList<>();
+			lines.add(name);
+			lines.add(count + " items (" + BankModel.formatValue(value) + ")");
+			if (tab == StorageType.DEATH_STORAGE && plugin.getDeathSecondsLeft() > 0)
+			{
+				int secs = plugin.getDeathSecondsLeft();
+				lines.add("Pile despawns in " + (secs / 60) + ":"
+					+ String.format("%02d", secs % 60));
+			}
+			drawTooltipLines(g, lines);
 			return;
 		}
 		StoredItem hovered = plugin.getHoveredItem();

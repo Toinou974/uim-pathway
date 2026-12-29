@@ -17,6 +17,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
+import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
@@ -144,6 +145,9 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	private final Map<String, List<Integer>> customOrder = new HashMap<>();
 	private StoredItem dragItem;
 	private boolean draggingItem;
+	/** Seconds left on the UIM deathpile (60 min logged-in), 0 = none. */
+	private int deathSecondsLeft;
+	private int deathTickCounter;
 
 	// Drag state
 	private boolean draggingButton;
@@ -168,6 +172,17 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 		windowX = config.windowX();
 		windowY = config.windowY();
 		loadCustomOrders();
+		String deathTimer = configManager.getRSProfileConfiguration(UimBankConfig.GROUP, "deathSecondsLeft");
+		if (deathTimer != null)
+		{
+			try
+			{
+				deathSecondsLeft = Integer.parseInt(deathTimer);
+			}
+			catch (NumberFormatException ignored)
+			{
+			}
+		}
 		overlay.setPlugin(this);
 		overlayManager.add(overlay);
 		mouseManager.registerMouseListener(this);
@@ -258,8 +273,76 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 	}
 
 	@Subscribe
+	public void onActorDeath(ActorDeath event)
+	{
+		if (event.getActor() != client.getLocalPlayer())
+		{
+			return;
+		}
+		// UIM deathpile: everything carried drops on the death tile
+		// for 60 minutes of logged-in time. Snapshot it as death
+		// storage and start the countdown.
+		Map<Integer, Integer> merged = new HashMap<>();
+		for (StorageType type : new StorageType[]{
+			StorageType.INVENTORY, StorageType.EQUIPMENT, StorageType.LOOTING_BAG})
+		{
+			for (StoredItem item : model.getStorage(type))
+			{
+				merged.merge(item.getItemId(), item.getQuantity(), Integer::sum);
+			}
+		}
+		List<StoredItem> items = new ArrayList<>();
+		for (Map.Entry<Integer, Integer> entry : merged.entrySet())
+		{
+			items.add(new StoredItem(entry.getKey(), entry.getValue()));
+		}
+		if (!items.isEmpty())
+		{
+			latch(StorageType.DEATH_STORAGE, items);
+		}
+		deathSecondsLeft = 3600;
+		deathTickCounter = 0;
+		saveDeathTimer();
+	}
+
+	private void saveDeathTimer()
+	{
+		configManager.setRSProfileConfiguration(UimBankConfig.GROUP,
+			"deathSecondsLeft", Integer.toString(deathSecondsLeft));
+	}
+
+	int getDeathSecondsLeft()
+	{
+		return deathSecondsLeft;
+	}
+
+	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		if (config.resetOrder())
+		{
+			List<String> keys = new ArrayList<>(customOrder.keySet());
+			customOrder.clear();
+			for (String key : keys)
+			{
+				saveCustomOrder(key);
+			}
+			configManager.setConfiguration(UimBankConfig.GROUP, "resetOrder", false);
+		}
+		if (deathSecondsLeft > 0 && ++deathTickCounter >= 2)
+		{
+			// ~0.6s per tick; count down roughly once per second.
+			deathTickCounter = 0;
+			deathSecondsLeft = Math.max(0, deathSecondsLeft - 1);
+			if (deathSecondsLeft % 10 == 0 || deathSecondsLeft == 0)
+			{
+				saveDeathTimer();
+			}
+			if (deathSecondsLeft == 0)
+			{
+				latch(StorageType.DEATH_STORAGE, new ArrayList<>());
+			}
+		}
 		// Latch storages that have no item container by scanning their
 		// interface while it is open. Sub-interfaces are not widget
 		// roots, so each known group is fetched directly.
@@ -321,6 +404,11 @@ public class UimBankPlugin extends Plugin implements MouseListener, MouseWheelLi
 
 	private void latch(StorageType type, List<StoredItem> items)
 	{
+		if (type == StorageType.DEATH_STORAGE && items.isEmpty() && deathSecondsLeft > 0)
+		{
+			deathSecondsLeft = 0;
+			saveDeathTimer();
+		}
 		List<StoredItem> previous = model.getStorage(type);
 		if (previous.equals(items))
 		{
